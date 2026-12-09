@@ -8,7 +8,8 @@ on:
 
 jobs:
   test:
-    runs-on: macos-latest
+    # The tests mock dns-sd, dscacheutil and the Keychain, so they run on Linux.
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     
     strategy:
@@ -29,11 +30,6 @@ jobs:
       run: |
         python -m pip install --upgrade pip setuptools wheel
         pip install -r requirements-test.txt
-    
-    - name: Verify macOS commands available
-      run: |
-        which dns-sd || echo "Warning: dns-sd not found"
-        which dscacheutil || echo "Warning: dscacheutil not found"
     
     - name: Run tests
       run: |

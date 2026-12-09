@@ -28,10 +28,10 @@
 
 ## Testing
 
-- ~295 tests, ≥80% coverage enforced in CI
+- ≥80% coverage enforced in CI
 - Unit, integration, and security tests
 - All network I/O mocked in tests
-- CI runs on Python 3.11–3.13 (macOS runners)
+- CI runs on Python 3.11–3.13 (Linux runners; the tests mock the macOS tools)
 
 ## Known Limitations
 

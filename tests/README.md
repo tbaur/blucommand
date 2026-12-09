@@ -1,6 +1,6 @@
 # Test Suite
 
-258 tests covering validators, config, network, controller, CLI, LSDP discovery, keychain, and integration flows.
+Tests cover validators, config, network, controller, CLI, LSDP discovery, keychain, and integration flows.
 
 ## Running Tests
 
