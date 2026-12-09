@@ -92,10 +92,19 @@ pytest tests/ --cov=. --cov-report=html
 pytest tests/test_validators.py -v
 ```
 
+### Type Checking
+
+```bash
+pip install -r requirements-lint.txt
+mypy
+```
+
+`mypy` runs in strict mode (see `pyproject.toml`). CI fails if it reports any error.
+
 ### Code Style
 
 - Follow PEP 8 style guidelines
-- Use type hints for all functions
+- Use type hints for all functions (`mypy --strict` must pass)
 - Add docstrings to all public functions
 - Keep functions focused and small
 - Use descriptive variable names

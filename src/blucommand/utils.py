@@ -21,13 +21,14 @@ import json
 import logging
 import time
 import uuid
-from typing import Dict, Any, Optional, Callable, Type, TypeVar, Tuple
+from typing import Dict, Mapping, Optional, Callable, ParamSpec, Type, TypeVar, Tuple
 from functools import wraps
 from datetime import datetime
 
 logger = logging.getLogger("blucommand")
 
 T = TypeVar('T')
+P = ParamSpec('P')
 
 
 def format_bytes(size: float) -> str:
@@ -67,7 +68,7 @@ def format_uptime(seconds: int) -> str:
         return "N/A"
 
 
-def atomic_write(filepath: str, data: Dict[str, Any]) -> None:
+def atomic_write(filepath: str, data: Mapping[str, object]) -> None:
     """Writes JSON to file atomically."""
     tmp_path = f"{filepath}.tmp"
     try:
@@ -179,9 +180,9 @@ def retry_with_backoff(
     Returns:
         Decorated function with retry logic
     """
-    def decorator(func: Callable[..., T]) -> Callable[..., T]:
+    def decorator(func: Callable[P, T]) -> Callable[P, T]:
         @wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> T:
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
             last_exception = None
             for attempt in range(max_retries):
                 try:
