@@ -9,6 +9,13 @@ From 1.1.1 onward this file is maintained automatically by
 [release-please](https://github.com/googleapis/release-please) based on
 [Conventional Commits](https://www.conventionalcommits.org). See [RELEASING.md](RELEASING.md).
 
+## [3.0.1](https://github.com/tbaur/blucommand/compare/v3.0.0...v3.0.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* type-check strictly and handle malformed UniFi and config data ([#89](https://github.com/tbaur/blucommand/issues/89)) ([3184597](https://github.com/tbaur/blucommand/commit/3184597c80f691dc43919b3c6424f632328e6ae4))
+
 ## [3.0.0](https://github.com/tbaur/blucommand/compare/v2.0.1...v3.0.0) (2026-11-07)
 
 
