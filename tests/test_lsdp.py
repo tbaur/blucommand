@@ -14,12 +14,12 @@ class TestLSDPDiscovery:
     def test_lsdp_device_creation(self):
         """Test LSDPDevice dataclass."""
         device = LSDPDevice(
-            node_id="aa:bb:cc:dd:ee:ff",
+            node_id="02:00:00:00:00:0a",
             ip="192.168.1.100",
             class_id=CLASS_BLUOS_PLAYER,
             txt_records={"name": "Test Speaker"}
         )
-        assert device.node_id == "aa:bb:cc:dd:ee:ff"
+        assert device.node_id == "02:00:00:00:00:0a"
         assert device.ip == "192.168.1.100"
         assert device.class_id == CLASS_BLUOS_PLAYER
         assert device.txt_records["name"] == "Test Speaker"
