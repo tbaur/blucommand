@@ -4,6 +4,7 @@ Comprehensive tests for LSDP discovery protocol.
 import ctypes
 import socket
 import struct
+import sys
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -186,9 +187,16 @@ def _announce(node, address, class_id, txt=()):
     return b"\x06LSDP\x01" + bytes(message)
 
 
-def _sockaddr(address, family=socket.AF_INET):
+def _sockaddr(address, family=socket.AF_INET, platform=None):
+    """Build a struct sockaddr_in in the given platform's layout (default: this one)."""
     raw = bytearray(16)
-    raw[1] = family & 0xFF
+    if (platform or sys.platform) == "darwin":
+        # BSD layout: one length byte, then one family byte.
+        raw[0] = len(raw)
+        raw[1] = family & 0xFF
+    else:
+        # Linux layout: a native-endian 16-bit family.
+        struct.pack_into("=H", raw, 0, family)
     if family == socket.AF_INET:
         raw[4:8] = socket.inet_aton(address)
     return ctypes.create_string_buffer(bytes(raw))
@@ -343,12 +351,18 @@ class TestLSDPEdges:
         failed.getifaddrs.return_value = -1
         assert _walk_ifaddrs(failed) == []
 
-    def test_ipv4_at_rejects_null_loopback_and_other_families(self):
+    @pytest.mark.parametrize("platform", ["darwin", "linux"])
+    def test_ipv4_at_rejects_null_loopback_and_other_families(self, platform):
+        def read(address, family=socket.AF_INET):
+            raw = _sockaddr(address, family=family, platform=platform)
+            with patch.object(sys, "platform", platform):
+                return _ipv4_at(ctypes.addressof(raw))
+
         assert _ipv4_at(None) is None
         assert _ipv4_at(0) is None
-        assert _ipv4_at(ctypes.addressof(_sockaddr("127.0.0.1"))) is None
-        assert _ipv4_at(ctypes.addressof(_sockaddr("192.0.2.10", family=1))) is None
-        assert _ipv4_at(ctypes.addressof(_sockaddr("192.0.2.10"))) == "192.0.2.10"
+        assert read("127.0.0.1") is None
+        assert read("192.0.2.10", family=1) is None
+        assert read("192.0.2.10") == "192.0.2.10"
 
     def test_endpoints_drop_a_repeated_address(self):
         discovery = LSDPDiscovery()

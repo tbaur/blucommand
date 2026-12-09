@@ -777,7 +777,7 @@ See [CHANGELOG.md](../CHANGELOG.md) for the current released version and history
 
 - **Lines of Code**: ~4,200 (excluding tests)
 - **Test Code**: ~3,400 lines across 20 test files
-- **Test Coverage**: 80%+ (258 tests)
+- **Test Coverage**: 80%+, enforced in CI
 - **Modules**: 10 core modules
 - **Commands**: 16 CLI commands
 

@@ -11,17 +11,23 @@ from blucommand.keychain import (
 )
 
 
+@pytest.fixture
+def on_macos():
+    """Run the Keychain code path on any OS. The tests mock subprocess.run."""
+    with patch('blucommand.keychain.is_macos', return_value=True):
+        yield
+
+
 class TestKeychain:
     """Test Keychain functions."""
     
-    def test_is_macos(self):
+    @pytest.mark.parametrize("platform, expected", [("darwin", True), ("linux", False)])
+    def test_is_macos(self, platform, expected):
         """Test macOS detection."""
-        if sys.platform == "darwin":
-            assert is_macos() is True
-        else:
-            assert is_macos() is False
+        with patch.object(sys, 'platform', platform):
+            assert is_macos() is expected
     
-    @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+    @pytest.mark.usefixtures("on_macos")
     def test_get_api_key_success(self):
         """Test retrieving API key from Keychain."""
         mock_result = MagicMock()
@@ -32,7 +38,7 @@ class TestKeychain:
             key = get_api_key()
             assert key == "test-api-key-12345"
     
-    @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+    @pytest.mark.usefixtures("on_macos")
     def test_get_api_key_not_found(self):
         """Test retrieving API key when not in Keychain."""
         mock_result = MagicMock()
@@ -43,7 +49,7 @@ class TestKeychain:
             key = get_api_key()
             assert key is None
     
-    @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+    @pytest.mark.usefixtures("on_macos")
     def test_set_api_key_success(self):
         """Test storing API key in Keychain."""
         # Mock delete (returns 0 or 44)
@@ -60,13 +66,13 @@ class TestKeychain:
             result = set_api_key("test-api-key-12345")
             assert result is True
     
-    @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+    @pytest.mark.usefixtures("on_macos")
     def test_set_api_key_empty(self):
         """Test that empty API key is rejected."""
         result = set_api_key("")
         assert result is False
     
-    @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+    @pytest.mark.usefixtures("on_macos")
     def test_delete_api_key_success(self):
         """Test deleting API key from Keychain."""
         mock_result = MagicMock()
@@ -77,7 +83,7 @@ class TestKeychain:
             result = delete_api_key()
             assert result is True
     
-    @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+    @pytest.mark.usefixtures("on_macos")
     def test_delete_api_key_not_found(self):
         """Test deleting API key when not in Keychain."""
         mock_result = MagicMock()
@@ -88,7 +94,7 @@ class TestKeychain:
             result = delete_api_key()
             assert result is True  # Should return True even if not found
     
-    @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+    @pytest.mark.usefixtures("on_macos")
     def test_has_api_key_true(self):
         """Test checking if API key exists."""
         mock_result = MagicMock()
@@ -98,7 +104,7 @@ class TestKeychain:
             result = has_api_key()
             assert result is True
     
-    @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+    @pytest.mark.usefixtures("on_macos")
     def test_has_api_key_false(self):
         """Test checking if API key doesn't exist."""
         mock_result = MagicMock()
@@ -116,14 +122,14 @@ class TestKeychain:
             assert delete_api_key() is False
             assert has_api_key() is False
     
-    @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+    @pytest.mark.usefixtures("on_macos")
     def test_get_api_key_timeout(self):
         """Test handling of Keychain timeout."""
         with patch('subprocess.run', side_effect=subprocess.TimeoutExpired("security", 5)):
             key = get_api_key()
             assert key is None
     
-    @pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+    @pytest.mark.usefixtures("on_macos")
     def test_get_api_key_command_not_found(self):
         """Test handling when security command is not found."""
         with patch('subprocess.run', side_effect=FileNotFoundError()):
