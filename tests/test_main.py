@@ -23,7 +23,7 @@ class TestMain:
         with patch('sys.argv', ['main.py', '--help']):
             with patch('sys.exit') as mock_exit:
                 with patch('blucommand.main.BluOSCLI') as mock_cli:
-                    mock_cli.return_value.print_help.return_value = None
+                    mock_cli.print_help.return_value = None
                     try:
                         main.main()
                     except SystemExit:
@@ -36,7 +36,7 @@ class TestMain:
         with patch('sys.argv', ['main.py']):
             with patch('sys.exit') as mock_exit:
                 with patch('blucommand.main.BluOSCLI') as mock_cli:
-                    mock_cli.return_value.print_help.return_value = None
+                    mock_cli.print_help.return_value = None
                     try:
                         main.main()
                     except SystemExit:

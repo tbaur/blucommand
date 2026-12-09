@@ -22,7 +22,7 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install flake8 mypy
+        pip install -r requirements-lint.txt
     
     - name: Lint with flake8
       run: |
@@ -31,7 +31,8 @@ jobs:
         # Exit-zero treats all errors as warnings
         flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
     
-    - name: Type check with mypy
+    - name: Type check with mypy --strict
+      # Settings, including strict = true, are in pyproject.toml.
       run: |
-        mypy src/blucommand --ignore-missing-imports
+        mypy
 

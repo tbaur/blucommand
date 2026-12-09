@@ -527,10 +527,8 @@ class SmokeTest:
     
     def test_help(self) -> None:
         """Test help command."""
-        cli = BluOSCLI(None)  # type: ignore
-        
         with patch('sys.stdout', new=StringIO()) as fake_out:
-            cli.print_help()
+            BluOSCLI.print_help()
             output = fake_out.getvalue()
             assert 'Blucommand' in output
             assert 'COMMANDS' in output

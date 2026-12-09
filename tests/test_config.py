@@ -100,6 +100,26 @@ class TestConfig:
             config = Config()
             # Should handle error gracefully
             assert config.data == {}
+
+    def test_handles_json_that_is_not_an_object(self, temp_config_dir):
+        """A config.json that holds a list instead of settings is ignored."""
+        config_file = os.path.join(temp_config_dir, "config.json")
+
+        with open(config_file, 'w') as f:
+            f.write("[]")
+
+        with patch('blucommand.config.CONFIG_FILE_JSON', config_file):
+            assert Config().data == {}
+
+    def test_handles_json_that_is_not_utf8(self, temp_config_dir):
+        """A config.json that is not UTF-8 is ignored."""
+        config_file = os.path.join(temp_config_dir, "config.json")
+
+        with open(config_file, 'wb') as f:
+            f.write(b'{"CACHE_TTL": "\x80"}')
+
+        with patch('blucommand.config.CONFIG_FILE_JSON', config_file):
+            assert Config().data == {}
     
     def test_fallback_to_ini(self, temp_config_dir):
         """Test fallback to INI format."""

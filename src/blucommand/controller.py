@@ -20,6 +20,7 @@ import os
 import sys
 import time
 import json
+import math
 import subprocess
 import re
 import urllib.parse
@@ -44,7 +45,7 @@ from blucommand.constants import (
     DISCOVERY_LSDP,
     DISCOVERY_BOTH,
 )
-from blucommand.models import UniFiClient, PlayerStatus
+from blucommand.models import InputSource, PlayerStatus, PlayQueue, Preset, QueueItem, UniFiClient
 from blucommand.config import Config
 from blucommand.network import Network
 from blucommand.utils import atomic_write, get_rate_limiter
@@ -130,7 +131,40 @@ def _muted_from_levels(
     return None
 
 
-def _mark_selected_input(inputs: List[Dict], active: Dict[str, str]) -> None:
+# A JSON object from the UniFi API. Values are unchecked until read through
+# the helpers below.
+JSONObject = Dict[str, object]
+
+
+def _json_list(value: object) -> List[object]:
+    """Return ``value`` if it is a JSON array, else an empty list."""
+    return value if isinstance(value, list) else []
+
+
+def _json_number(value: object) -> Optional[float]:
+    """Return a JSON number or numeric string as a float if it is finite, else None."""
+    if not isinstance(value, (int, float, str)):
+        return None
+    try:
+        number = float(value)
+    except (ValueError, OverflowError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _json_int(value: object) -> Optional[int]:
+    """Return a JSON number or integer string as an int, else None."""
+    if isinstance(value, int):
+        return int(value)
+    if isinstance(value, (float, str)):
+        try:
+            return int(value)
+        except (ValueError, OverflowError):
+            return None
+    return None
+
+
+def _mark_selected_input(inputs: List[InputSource], active: Dict[str, str]) -> None:
     """Mark the capture source that ``/Status`` says is playing."""
     type_index = (active.get("type_index") or "").lower()
     input_id = (active.get("input_id") or "").lower()
@@ -161,7 +195,7 @@ def _control_succeeded(content: Optional[bytes]) -> bool:
 class BluOSController:
     """Main controller for BluOS device management."""
     
-    def __init__(self):
+    def __init__(self) -> None:
         self.config = Config()
         # Endpoint keys: canonical "ip:port" (CI secondary zones share an IP)
         self.ips: List[str] = []
@@ -179,7 +213,7 @@ class BluOSController:
             return
 
         discovery_method = self.config.get('DISCOVERY_METHOD', DISCOVERY_MDNS).lower()
-        timeout = int(self.config.get('DISCOVERY_TIMEOUT', 5))
+        timeout = int(self.config.get('DISCOVERY_TIMEOUT', '5'))
 
         print(f"Scanning Network ({timeout}s) [{discovery_method}]...", file=sys.stderr)
 
@@ -313,7 +347,7 @@ class BluOSController:
             with open(CACHE_FILE, "r") as f:
                 data = json.load(f)
             cached_ts = float(data.get('ts', 0))
-            ttl = int(self.config.get('CACHE_TTL', 300))
+            ttl = int(self.config.get('CACHE_TTL', '300'))
             if time.time() - cached_ts < ttl:
                 cached_ips = data.get('ips', [])
                 # Normalize bare IPs and ip:port entries to canonical endpoints
@@ -486,7 +520,7 @@ class BluOSController:
 
     def _fetch_unifi_json(
         self, base: str, site: str, api_key: str, path: str, timeout: int = 4
-    ) -> Optional[Dict]:
+    ) -> Optional[JSONObject]:
         """GET a UniFi Network API path and return parsed JSON, or None on failure."""
         url = f"https://{base}/proxy/network/api/s/{site}/{path}"
         resp_bytes = Network.get(
@@ -497,12 +531,12 @@ class BluOSController:
         try:
             parsed = json.loads(resp_bytes)
             return parsed if isinstance(parsed, dict) else None
-        except (json.JSONDecodeError, TypeError):
+        except (json.JSONDecodeError, UnicodeDecodeError, RecursionError, TypeError):
             return None
 
     @staticmethod
     def _switch_port_rate_index(
-        devices: List[Dict],
+        devices: List[JSONObject],
     ) -> Dict[Tuple[str, int], Tuple[float, float]]:
         """Map ``(switch_mac, port_idx)`` → ``(down_Bps, up_Bps)`` from port_table.
 
@@ -510,48 +544,46 @@ class BluOSController:
         """
         index: Dict[Tuple[str, int], Tuple[float, float]] = {}
         for device in devices:
-            port_table = device.get('port_table')
+            port_table = _json_list(device.get('port_table'))
             if not port_table:
                 continue
             sw_mac = str(device.get('mac') or '').lower()
             if not sw_mac:
                 continue
             for port in port_table:
-                port_idx = port.get('port_idx')
-                if port_idx is None:
+                if not isinstance(port, dict):
                     continue
-                try:
-                    idx = int(port_idx)
-                except (TypeError, ValueError):
+                idx = _json_int(port.get('port_idx'))
+                if idx is None:
                     continue
-                down = port.get('tx_bytes-r', port.get('tx_bytes_r', 0)) or 0
-                up = port.get('rx_bytes-r', port.get('rx_bytes_r', 0)) or 0
-                try:
-                    index[(sw_mac, idx)] = (float(down), float(up))
-                except (TypeError, ValueError):
+                down = _json_number(port.get('tx_bytes-r', port.get('tx_bytes_r', 0)) or 0)
+                up = _json_number(port.get('rx_bytes-r', port.get('rx_bytes_r', 0)) or 0)
+                if down is None or up is None:
                     continue
+                index[(sw_mac, idx)] = (down, up)
         return index
 
     @staticmethod
-    def _client_traffic_fields(client: Dict, is_wired: bool) -> Tuple[float, float, float, float]:
-        """Return ``(down_tot, up_tot, down_rate, up_rate)`` from a ``stat/sta`` client."""
-        if is_wired:
-            return (
-                float(client.get('wired-tx_bytes', 0) or 0),
-                float(client.get('wired-rx_bytes', 0) or 0),
-                float(client.get('wired-tx_bytes-r', 0) or 0),
-                float(client.get('wired-rx_bytes-r', 0) or 0),
-            )
+    def _client_traffic_fields(client: JSONObject, is_wired: bool) -> Tuple[float, float, float, float]:
+        """Return ``(down_tot, up_tot, down_rate, up_rate)`` from a ``stat/sta`` client.
+
+        A missing or non-numeric counter reads as 0.
+        """
+        prefix = 'wired-' if is_wired else ''
+
+        def counter(name: str) -> float:
+            return _json_number(client.get(prefix + name)) or 0.0
+
         return (
-            float(client.get('tx_bytes', 0) or 0),
-            float(client.get('rx_bytes', 0) or 0),
-            float(client.get('tx_bytes-r', 0) or 0),
-            float(client.get('rx_bytes-r', 0) or 0),
+            counter('tx_bytes'),
+            counter('rx_bytes'),
+            counter('tx_bytes-r'),
+            counter('rx_bytes-r'),
         )
 
     def _unifi_client_from_sta(
         self,
-        client: Dict,
+        client: JSONObject,
         port_rates: Dict[Tuple[str, int], Tuple[float, float]],
     ) -> UniFiClient:
         """Build a UniFiClient: Wi‑Fi uses STA rates; wired prefers switch port rates."""
@@ -560,24 +592,21 @@ class BluOSController:
         rate_source = "wifi"
 
         if is_wired:
-            uplink = client.get('last_uplink_name') or 'Unknown Switch'
+            uplink = str(client.get('last_uplink_name') or 'Unknown Switch')
             port_raw = client.get('sw_port')
             if port_raw is None:
                 port_raw = client.get('last_uplink_remote_port')
             port_info = str(port_raw) if port_raw is not None else ''
             rate_source = "client"
             sw_mac = str(client.get('sw_mac') or '').lower()
-            try:
-                port_idx = int(port_raw) if port_raw is not None else None
-            except (TypeError, ValueError):
-                port_idx = None
+            port_idx = _json_int(port_raw)
             if sw_mac and port_idx is not None:
                 port_rate = port_rates.get((sw_mac, port_idx))
                 if port_rate is not None:
                     down_rate, up_rate = port_rate
                     rate_source = "switch-port"
         else:
-            uplink = (
+            uplink = str(
                 client.get('ap_name')
                 or client.get('last_uplink_name')
                 or client.get('ap_mac')
@@ -595,7 +624,7 @@ class BluOSController:
             up_tot=int(up_tot),
             down_rate=int(down_rate),
             up_rate=int(up_rate),
-            uptime=int(client.get('uptime', 0) or 0),
+            uptime=_json_int(client.get('uptime')) or 0,
             rate_source=rate_source,
         )
 
@@ -606,7 +635,7 @@ class BluOSController:
         try:
             with open(UNIFI_CACHE_FILE, "r") as f:
                 data = json.load(f)
-            if time.time() - float(data.get('ts', 0)) >= int(self.config.get('CACHE_TTL', 300)):
+            if time.time() - float(data.get('ts', 0)) >= int(self.config.get('CACHE_TTL', '300')):
                 return None
             cached_clients = data.get('clients', {}) or {}
             cached_map: Dict[str, UniFiClient] = {}
@@ -663,9 +692,14 @@ class BluOSController:
             logger.warning("UniFi fetch failed, continuing without network stats")
             return "ERROR_FETCH"
 
+        sta_data = sta.get('data')
+        if not isinstance(sta_data, list):
+            logger.warning("UniFi stat/sta response has no client list")
+            return "ERROR_PARSE"
+
         try:
             stations = [
-                c for c in sta.get('data', [])
+                c for c in sta_data
                 if isinstance(c, dict)
                 and sanitize_ip(str(c.get('ip') or '')) in target_ips
             ]
@@ -676,9 +710,10 @@ class BluOSController:
             port_rates: Dict[Tuple[str, int], Tuple[float, float]] = {}
             if needs_port_stats:
                 devices = self._fetch_unifi_json(base, site, key, "stat/device")
-                if devices:
+                device_data = devices.get('data') if devices else None
+                if isinstance(device_data, list):
                     port_rates = self._switch_port_rate_index(
-                        [d for d in devices.get('data', []) if isinstance(d, dict)]
+                        [d for d in device_data if isinstance(d, dict)]
                     )
                 else:
                     logger.warning(
@@ -772,7 +807,7 @@ class BluOSController:
             root = ET.fromstring(xml_data, parser=parser)
             
             # Check depth with improved recursion protection
-            def check_depth(elem, depth=0, element_count=[0]):
+            def check_depth(elem: ET.Element, depth: int, element_count: List[int]) -> bool:
                 """
                 Check XML depth and element count to prevent DoS.
                 
@@ -1017,7 +1052,7 @@ class BluOSController:
                 return type_name
         return "analog"
 
-    def get_queue(self, ip: str) -> Optional[Dict]:
+    def get_queue(self, ip: str) -> Optional[PlayQueue]:
         """Get play queue (BluOS v1.7: GET /Playlist)."""
         resolved = self._resolve_endpoint(ip)
         if not resolved:
@@ -1028,7 +1063,7 @@ class BluOSController:
             try:
                 root = self._safe_parse_xml(res, endpoint_key)
                 if root is not None:
-                    queue_items = []
+                    queue_items: List[QueueItem] = []
                     for song in root.findall("song"):
                         queue_items.append({
                             "id": song.get("id", ""),
@@ -1057,7 +1092,7 @@ class BluOSController:
         """Move a play-queue track (BluOS v1.7: GET /Move?old=&new=)."""
         return _control_succeeded(self._endpoint_get(ip, f"/Move?old={from_index}&new={to_index}"))
 
-    def get_inputs(self, ip: str) -> Optional[List[Dict]]:
+    def get_inputs(self, ip: str) -> Optional[List[InputSource]]:
         """List capture inputs (BluOS v1.7: GET /Settings?id=capture&schemaVersion=32)."""
         resolved = self._resolve_endpoint(ip)
         if not resolved:
@@ -1071,7 +1106,7 @@ class BluOSController:
                 root = self._safe_parse_xml(res, endpoint_key)
                 if root is None:
                     return None
-                inputs: List[Dict] = []
+                inputs: List[InputSource] = []
                 type_counts: Dict[str, int] = {}
                 for group in root.iter("menuGroup"):
                     group_id = group.get("id", "")
@@ -1196,7 +1231,7 @@ class BluOSController:
         res = Network.post(f"http://{sanitized_ip}/reboot", data={"yes": "1"}, timeout=5)
         return res is not None
 
-    def get_presets(self, ip: str) -> Optional[List[Dict]]:
+    def get_presets(self, ip: str) -> Optional[List[Preset]]:
         """Get available presets."""
         resolved = self._resolve_endpoint(ip)
         if not resolved:
@@ -1207,7 +1242,7 @@ class BluOSController:
             try:
                 root = self._safe_parse_xml(res, endpoint_key)
                 if root is not None:
-                    presets = []
+                    presets: List[Preset] = []
                     for preset in root.findall('preset'):
                         presets.append({
                             'id': preset.get('id', ''),

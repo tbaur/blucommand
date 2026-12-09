@@ -233,7 +233,7 @@ def main() -> None:
         return
     
     if len(sys.argv) == 1 or sys.argv[1] in ['-h', '--help']:
-        BluOSCLI(None).print_help()  # type: ignore
+        BluOSCLI.print_help()
         sys.exit(0)
     
     p = argparse.ArgumentParser(add_help=False)

@@ -64,7 +64,7 @@ class Network:
                     url: str,
                     method: str = "GET",
                     data: Optional[bytes] = None,
-                    headers: Optional[Dict] = None,
+                    headers: Optional[Dict[str, str]] = None,
                     timeout: int = DEFAULT_TIMEOUT) -> Optional[bytes]:
         """Single HTTP attempt. Raises URLError/TimeoutError on network failure."""
         req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
@@ -92,8 +92,8 @@ class Network:
     def request(cls, 
                 url: str, 
                 method: str = "GET", 
-                data: Optional[Dict] = None, 
-                headers: Optional[Dict] = None,
+                data: Optional[Dict[str, str]] = None, 
+                headers: Optional[Dict[str, str]] = None,
                 timeout: int = DEFAULT_TIMEOUT,
                 max_retries: int = MAX_RETRIES) -> Optional[bytes]:
         """
@@ -139,11 +139,23 @@ class Network:
         return None
     
     @classmethod
-    def get(cls, url: str, **kwargs) -> Optional[bytes]:
+    def get(cls,
+            url: str,
+            *,
+            headers: Optional[Dict[str, str]] = None,
+            timeout: int = DEFAULT_TIMEOUT,
+            max_retries: int = MAX_RETRIES) -> Optional[bytes]:
         """Make GET request."""
-        return cls.request(url, method="GET", **kwargs)
+        return cls.request(url, method="GET", headers=headers, timeout=timeout, max_retries=max_retries)
     
     @classmethod
-    def post(cls, url: str, data: Dict, **kwargs) -> Optional[bytes]:
+    def post(cls,
+             url: str,
+             data: Dict[str, str],
+             *,
+             headers: Optional[Dict[str, str]] = None,
+             timeout: int = DEFAULT_TIMEOUT,
+             max_retries: int = MAX_RETRIES) -> Optional[bytes]:
         """Make POST request."""
-        return cls.request(url, method="POST", data=data, **kwargs)
+        return cls.request(url, method="POST", data=data, headers=headers,
+                           timeout=timeout, max_retries=max_retries)

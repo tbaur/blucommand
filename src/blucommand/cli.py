@@ -16,11 +16,12 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 """
+import argparse
 import sys
 import json
 import logging
 from datetime import datetime
-from typing import List, Optional
+from typing import Callable, List, Optional, Tuple
 from dataclasses import asdict
 from concurrent.futures import ThreadPoolExecutor, as_completed, TimeoutError as FutureTimeoutError
 
@@ -92,7 +93,8 @@ class BluOSCLI:
                 targets = _poll()
         return targets
     
-    def print_help(self) -> None:
+    @staticmethod
+    def print_help() -> None:
         """Print help information."""
         bc = f"{GREEN}blucommand{RESET}"
 
@@ -173,7 +175,7 @@ class BluOSCLI:
         pattern: Optional[str] = None,
         json_mode: bool = False,
         force_refresh: bool = False,
-    ):
+    ) -> None:
         """Display device status."""
         if not self.ctl.ips:
             print(f"{RED}Error: No IPs found (Try --scan).{RESET}\n")
@@ -407,7 +409,7 @@ class BluOSCLI:
                 return "RSSI: N/A"
         return f"{CYAN}[Ethernet]{RESET}"
     
-    def volume(self, args) -> None:
+    def volume(self, args: argparse.Namespace) -> None:
         """Control device volume."""
         target = args.target if args.target != 'all' else None
         print(f"\n{BOLD}Volume Control: {args.target or 'all'}{RESET}")
@@ -437,7 +439,7 @@ class BluOSCLI:
                 new_cmd = "mute=0"
                 disp = f"{GREEN}UNMUTED{RESET}"
             elif args.cmd == 'reset':
-                s = self.ctl.config.get('DEFAULT_SAFE_VOL', 14)
+                s = self.ctl.config.get('DEFAULT_SAFE_VOL', '14')
                 new_cmd = f"level={s}"
                 disp = f"{BLUE}RESET{RESET}"
             elif args.cmd.startswith('+'):
@@ -481,7 +483,7 @@ class BluOSCLI:
                     print(f"{RED}Invalid IP for {d.name}: {d.ip}{RESET}")
         print()
     
-    def pause(self, args) -> None:
+    def pause(self, args: argparse.Namespace) -> None:
         """Pause players."""
         target = args.target
         print(f"\n{BOLD}Pausing Players...{RESET}")
@@ -502,7 +504,7 @@ class BluOSCLI:
                 print(f"{RED}ERROR: Invalid IP for {d.name}: {d.ip}{RESET}")
         print()
     
-    def reboot(self, args) -> None:
+    def reboot(self, args: argparse.Namespace) -> None:
         """Reboot all or matching devices."""
         target = getattr(args, 'target', None)
         targets = self._get_matching_devices(target)
@@ -583,7 +585,7 @@ class BluOSCLI:
         self,
         target: Optional[str],
         action_label: str,
-        command_fn,
+        command_fn: Callable[[PlayerStatus], bool],
         success_label: str,
     ) -> None:
         """
@@ -610,35 +612,35 @@ class BluOSCLI:
             print(f"[{state}] {d.name}")
         print()
     
-    def play(self, args) -> None:
+    def play(self, args: argparse.Namespace) -> None:
         """Start/resume playback on all or matching devices."""
         self._run_device_command(
             args.target, "Starting Playback",
             lambda d: self.ctl.play(d.endpoint), "PLAYING",
         )
     
-    def stop(self, args) -> None:
+    def stop(self, args: argparse.Namespace) -> None:
         """Stop playback on all or matching devices."""
         self._run_device_command(
             args.target, "Stopping Playback",
             lambda d: self.ctl.stop(d.endpoint), "STOPPED",
         )
     
-    def skip(self, args) -> None:
+    def skip(self, args: argparse.Namespace) -> None:
         """Skip to next track on all or matching devices."""
         self._run_device_command(
             args.target, "Skipping Track",
             lambda d: self.ctl.skip(d.endpoint), "SKIPPED",
         )
     
-    def previous(self, args) -> None:
+    def previous(self, args: argparse.Namespace) -> None:
         """Go to previous track on all or matching devices."""
         self._run_device_command(
             args.target, "Previous Track",
             lambda d: self.ctl.previous(d.endpoint), "PREVIOUS",
         )
     
-    def toggle(self, args) -> None:
+    def toggle(self, args: argparse.Namespace) -> None:
         """Toggle play/pause state on all or matching devices."""
         def _toggle(d: PlayerStatus) -> bool:
             if d.state in ['play', 'stream', 'connecting']:
@@ -649,7 +651,7 @@ class BluOSCLI:
             args.target, "Toggling Playback", _toggle, "OK",
         )
     
-    def _queue_action_and_tokens(self, args):
+    def _queue_action_and_tokens(self, args: argparse.Namespace) -> Tuple[str, List[str]]:
         """
         Return ``(action, tokens)`` for the queue command.
 
@@ -671,7 +673,7 @@ class BluOSCLI:
             action = "show"
         return action, tokens
 
-    def queue(self, args) -> None:
+    def queue(self, args: argparse.Namespace) -> None:
         """Manage playback queue on all or matching devices."""
         action, tokens = self._queue_action_and_tokens(args)
         target = None
@@ -738,7 +740,7 @@ class BluOSCLI:
                 print(f"[{state}] Moved item {from_idx} to {to_idx} for {tgt_device.name}")
             print()
     
-    def inputs(self, args) -> None:
+    def inputs(self, args: argparse.Namespace) -> None:
         """Manage audio inputs on all or matching devices."""
         target = args.target
         input_name = args.input
@@ -775,7 +777,7 @@ class BluOSCLI:
                 if len(targets) > 1:
                     print()  # Add spacing between devices
     
-    def bluetooth(self, args) -> None:
+    def bluetooth(self, args: argparse.Namespace) -> None:
         """Manage Bluetooth mode on all or matching devices."""
         target = args.target
         mode = args.mode
@@ -814,7 +816,7 @@ class BluOSCLI:
                 if len(targets) > 1:
                     print()  # Add spacing between devices
     
-    def presets(self, args) -> None:
+    def presets(self, args: argparse.Namespace) -> None:
         """Manage presets on all or matching devices."""
         target = args.target
         preset_id = args.preset_id
@@ -856,7 +858,7 @@ class BluOSCLI:
                 if len(targets) > 1:
                     print()  # Add spacing between devices
     
-    def sync(self, args) -> None:
+    def sync(self, args: argparse.Namespace) -> None:
         """Manage sync groups."""
         action = args.action
         
@@ -970,7 +972,7 @@ class BluOSCLI:
             self._print_sync_groups(all_devs)
             print()
     
-    def keychain(self, args) -> None:
+    def keychain(self, args: argparse.Namespace) -> None:
         """Manage UniFi API key in macOS Keychain."""
         action = args.action
         

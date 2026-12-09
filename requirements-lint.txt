@@ -1,0 +1,5 @@
+# Lint and type-check dependencies for blucommand.
+# Pinned so a new mypy release cannot add strict errors to unrelated PRs.
+# Dependabot bumps these.
+flake8==7.5.0
+mypy==2.4.1

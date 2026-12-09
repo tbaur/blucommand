@@ -8,9 +8,27 @@ import time
 from unittest.mock import patch, MagicMock, Mock, mock_open
 import xml.etree.ElementTree as ET
 
-from blucommand.controller import BluOSController
+from blucommand.controller import BluOSController, _json_int, _json_number
 from blucommand.models import PlayerStatus, UniFiClient
 from blucommand.constants import CACHE_FILE, UNIFI_CACHE_FILE
+
+
+@pytest.mark.parametrize("value, expected", [
+    (3, 3.0), (2.5, 2.5), ("12.5", 12.5), (True, 1.0), (None, None), ("lots", None),
+    ("nan", None), ("inf", None), (float("inf"), None), (10 ** 400, None), ([], None),
+])
+def test_json_number(value, expected):
+    assert _json_number(value) == expected
+
+
+@pytest.mark.parametrize("value, expected", [
+    (3, 3), (3.7, 3), ("4", 4), (True, 1), (None, None), ("12.5", None),
+    ("x", None), (float("inf"), None), (float("nan"), None), ({}, None),
+])
+def test_json_int(value, expected):
+    result = _json_int(value)
+    assert result == expected
+    assert result is None or type(result) is int
 
 
 class TestBluOSController:
@@ -308,6 +326,29 @@ class TestBluOSController:
         assert wired.down_rate == 50
         assert wired.up_rate == 25
     
+    @patch('blucommand.controller.Network.get')
+    @patch('os.path.exists', return_value=False)
+    @patch('blucommand.config.get_api_key', return_value=None)
+    def test_sync_unifi_rejects_bad_responses(self, mock_keychain, mock_exists, mock_network, controller):
+        """A non-UTF-8 body or a response without a client list does not crash the sync."""
+        controller.ips = ['192.0.2.10']
+        controller.config.data = {
+            'UNIFI_ENABLED': 'true',
+            'UNIFI_CONTROLLER': 'unifi.example.com',
+            'UNIFI_API_KEY': 'test-key',
+            'UNIFI_SITE': 'default',
+            'CACHE_TTL': '300',
+        }
+
+        mock_network.return_value = b'\x80 not json'
+        assert controller.sync_unifi() == "ERROR_FETCH"
+
+        mock_network.return_value = b'[' * 200000
+        assert controller.sync_unifi() == "ERROR_FETCH"
+
+        mock_network.return_value = json.dumps({'data': None}).encode()
+        assert controller.sync_unifi() == "ERROR_PARSE"
+
     def test_sync_unifi_skipped_when_disabled(self, controller):
         """Test that UniFi sync is skipped when disabled."""
         controller.config.data['UNIFI_ENABLED'] = 'false'
@@ -386,7 +427,41 @@ class TestBluOSController:
         index = controller._switch_port_rate_index(devices)
         assert index[('aa:bb:cc:dd:ee:ff', 3)] == (1000.0, 200.0)
         assert ('aa:bb:cc:dd:ee:ff', 'bad') not in index
-    
+
+    def test_switch_port_rate_index_skips_malformed_ports(self, controller):
+        """Ports that are not objects, or have non-numeric rates, are skipped."""
+        devices = [
+            {'mac': '02:00:00:00:00:01', 'port_table': 'not-a-list'},
+            {
+                'mac': '02:00:00:00:00:02',
+                'port_table': [
+                    'not-a-port',
+                    {'port_idx': '4', 'tx_bytes-r': '50', 'rx_bytes-r': 5},
+                    {'port_idx': 5, 'tx_bytes-r': 'fast', 'rx_bytes-r': 1},
+                    {'port_idx': float('inf'), 'tx_bytes-r': 1, 'rx_bytes-r': 1},
+                ],
+            },
+        ]
+        index = controller._switch_port_rate_index(devices)
+        assert index == {('02:00:00:00:00:02', 4): (50.0, 5.0)}
+
+    def test_unifi_client_reads_non_numeric_counters_as_zero(self, controller):
+        """A malformed counter reads as 0."""
+        client = {
+            'mac': '02:00:00:00:00:03',
+            'is_wired': False,
+            'essid': 'Example',
+            'tx_bytes': 'lots',
+            'rx_bytes': 'nan',
+            'tx_bytes-r': ['bad'],
+            'rx_bytes-r': '12.5',
+            'uptime': 'forever',
+        }
+        result = controller._unifi_client_from_sta(client, {})
+        assert (result.down_tot, result.up_tot, result.down_rate, result.up_rate) == (0, 0, 0, 12)
+        assert result.uptime == 0
+        assert result.port_info == "WiFi: Example"
+
     @patch('blucommand.controller.Network.get')
     def test_get_sys_uptime(self, mock_network, controller):
         """Test getting system uptime."""

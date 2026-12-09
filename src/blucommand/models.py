@@ -17,7 +17,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 """
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import List, Optional, TypedDict
 
 from blucommand.constants import BLUOS_PORT
 
@@ -69,3 +69,34 @@ class PlayerStatus:
         """Canonical ``ip:port`` used for BluOS API calls."""
         return f"{self.ip}:{self.port}"
 
+
+class QueueItem(TypedDict):
+    """One track in a player's play queue (BluOS ``/Playlist``)."""
+    id: str
+    title: str
+    artist: str
+    album: str
+    image: str
+    service: str
+
+
+class PlayQueue(TypedDict):
+    """A player's play queue and its total length."""
+    items: List[QueueItem]
+    count: int
+
+
+class InputSource(TypedDict):
+    """A capture input (BluOS ``/Settings?id=capture``)."""
+    name: str
+    type: str
+    id: str
+    capture_id: str
+    selected: bool
+
+
+class Preset(TypedDict):
+    """A saved preset (BluOS ``/Presets``)."""
+    id: str
+    name: str
+    image: str

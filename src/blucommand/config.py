@@ -20,7 +20,7 @@ import os
 import json
 import configparser
 import logging
-from typing import Any, Optional
+from typing import Optional, overload
 
 from blucommand.constants import CONFIG_FILE, CONFIG_FILE_JSON, DEFAULT_CONFIG_CONTENT
 from blucommand.validators import validate_config_value
@@ -35,7 +35,7 @@ _SECRET_CONFIG_KEYS = frozenset({"UNIFI_API_KEY"})
 class Config:
     """Manages configuration loading and access."""
     
-    def __init__(self):
+    def __init__(self) -> None:
         self.data: dict[str, str] = {}
         self._load()
     
@@ -75,6 +75,9 @@ class Config:
             try:
                 with open(config_file, "r") as f:
                     config_data = json.load(f)
+                if not isinstance(config_data, dict):
+                    logger.error("JSON Configuration Parse Error: the file must hold a JSON object")
+                    return
                 # Validate config values
                 validated_data = {}
                 for k, v in config_data.items():
@@ -85,7 +88,7 @@ class Config:
                         logger.warning(f"Invalid config value for {k}: {v}, using default")
                 self.data = validated_data
                 return
-            except (json.JSONDecodeError, OSError) as e:
+            except (json.JSONDecodeError, UnicodeDecodeError, OSError) as e:
                 logger.error(f"JSON Configuration Parse Error: {e}")
                 return
         
@@ -105,7 +108,13 @@ class Config:
         except (configparser.Error, OSError) as e:
             logger.error(f"Configuration Parse Error: {e}")
     
-    def get(self, key: str, default: Any = None) -> Any:
+    @overload
+    def get(self, key: str) -> Optional[str]: ...
+
+    @overload
+    def get(self, key: str, default: str) -> str: ...
+
+    def get(self, key: str, default: Optional[str] = None) -> Optional[str]:
         """
         Get a non-secret configuration value by key.
 
