@@ -618,22 +618,18 @@ pytest tests/test_validators.py -v
 
 ### Smoke Tests
 
-Quick validation that all commands execute without crashing (uses mocked devices):
+Quick validation that every CLI command runs without crashing, using mocked devices:
 
 ```bash
-python3 smoke_test.py
+python3 scripts/smoke_test.py
 ```
 
-The smoke test verifies all 33 CLI commands work correctly without requiring actual hardware. It's useful for:
-- Quick validation after code changes
-- CI/CD pipeline integration
-- Ensuring no regressions in command execution
+It needs no hardware. It never reaches the network, runs a program, or touches the real `~/.config/blucommand`: device replies are canned, and the run fails if anything tries. CI runs it after the unit tests.
 
 ### Test Coverage
 
 The test suite includes:
-- **263 test methods** across 21 test files
-- **82% code coverage** across all modules
+- At least 80% code coverage, enforced in CI
 - Input validation tests (IPs, hostnames, volumes, timeouts)
 - Configuration management tests
 - Network operation tests with retry logic

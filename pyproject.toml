@@ -36,5 +36,6 @@ Issues = "https://github.com/tbaur/blucommand/issues"
 
 [tool.mypy]
 python_version = "3.11"
-files = ["src/blucommand"]
+files = ["src/blucommand", "scripts/smoke_test.py"]
+mypy_path = "src"
 strict = true
