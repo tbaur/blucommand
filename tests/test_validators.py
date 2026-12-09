@@ -70,7 +70,7 @@ class TestValidateHostname:
     def test_valid_hostnames(self):
         """Test valid hostnames."""
         assert validate_hostname("example.com") is True
-        assert validate_hostname("speaker.local") is True
+        assert validate_hostname("player-1.local") is True
         assert validate_hostname("device-1.example.com") is True
         assert validate_hostname("a") is True
         assert validate_hostname("a" * 63) is True  # Max label length
@@ -246,5 +246,5 @@ class TestValidateConfigValue:
     def test_other_values_pass_through(self):
         """Test that other config values pass through."""
         assert validate_config_value("BLUOS_SERVICE", "_musc._tcp") == "_musc._tcp"
-        assert validate_config_value("UNIFI_CONTROLLER", "controller.local") == "controller.local"
+        assert validate_config_value("UNIFI_CONTROLLER", "unifi.example.com") == "unifi.example.com"
 

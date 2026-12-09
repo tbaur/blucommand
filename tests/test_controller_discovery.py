@@ -147,8 +147,8 @@ class TestDiscoveryMethods:
         """musc + musp SRV ports become distinct endpoints."""
         def fake_dns_sd(service, timeout):
             if service == '_musp._tcp':
-                return "PlayerA._musp._tcp SRV 0 0 11010 speaker.local.\n"
-            return "ZoneOne._musc._tcp SRV 0 0 11000 speaker.local.\n"
+                return "PlayerA._musp._tcp SRV 0 0 11010 player-1.local.\n"
+            return "ZoneOne._musc._tcp SRV 0 0 11000 player-1.local.\n"
 
         with patch.object(controller, '_run_dns_sd', side_effect=fake_dns_sd):
             with patch.object(
@@ -165,15 +165,15 @@ class TestDiscoveryMethods:
     def test_resolve_hosts(self, mock_check, controller):
         """Test hostname resolution."""
         mock_check.return_value = "ip_address: 192.168.1.100\n"
-        hosts = {'speaker.local'}
+        hosts = {'player-1.local'}
         result = controller._resolve_hosts(hosts)
         assert '192.168.1.100' in result
 
     @patch('blucommand.controller.subprocess.check_output')
     def test_resolve_hosts_invalid(self, mock_check, controller):
-        """Test hostname resolution with invalid hostname."""
+        """Test hostname resolution when the lookup fails."""
         mock_check.side_effect = subprocess.CalledProcessError(1, 'cmd')
-        hosts = {'invalid-host.local'}
+        hosts = {'player-2.local'}
         result = controller._resolve_hosts(hosts)
         assert len(result) == 0
 
@@ -181,7 +181,7 @@ class TestDiscoveryMethods:
     def test_run_dns_sd(self, mock_run, controller):
         """Test dns-sd command execution."""
         mock_run.return_value = None
-        mock_file = mock_open(read_data="SRV 0 0 11000 speaker.local.\n")
+        mock_file = mock_open(read_data="SRV 0 0 11000 player-1.local.\n")
         with patch('builtins.open', mock_file):
             with patch('os.path.exists', return_value=True):
                 with patch('os.remove'):

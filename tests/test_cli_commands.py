@@ -216,7 +216,7 @@ class TestCLICommands:
         # Test with UniFi data
         from blucommand.models import UniFiClient
         device.unifi = UniFiClient(
-            mac="aa:bb:cc:dd:ee:ff",
+            mac="02:00:00:00:00:0a",
             is_wired=True,
             uplink="Switch1",
             port_info="1",

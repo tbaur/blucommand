@@ -96,7 +96,7 @@ class TestBluOSController:
         """Test hostname resolution."""
         mock_subprocess.return_value = "ip_address: 192.168.1.1\n"
         
-        hosts = {'speaker.local'}
+        hosts = {'player-1.local'}
         result = controller._resolve_hosts(hosts)
         
         assert '192.168.1.1' in result
@@ -107,7 +107,7 @@ class TestBluOSController:
         with patch('subprocess.check_output') as mock_subprocess:
             mock_subprocess.return_value = "ip_address: 127.0.0.1\n"
             
-            hosts = {'speaker.local'}
+            hosts = {'player-1.local'}
             result = controller._resolve_hosts(hosts)
             
             # Loopback should be rejected
@@ -185,7 +185,7 @@ class TestBluOSController:
         controller.ips = ['192.168.1.1']
         controller.config.data = {
             'UNIFI_ENABLED': 'true',
-            'UNIFI_CONTROLLER': 'controller.local',
+            'UNIFI_CONTROLLER': 'unifi.example.com',
             'UNIFI_API_KEY': 'test-key',
             'UNIFI_SITE': 'default',
             'CACHE_TTL': '300'
@@ -197,7 +197,7 @@ class TestBluOSController:
                 'is_wired': False,
                 'ap_name': 'Test AP',
                 'essid': 'TestNetwork',
-                'mac': 'aa:bb:cc:dd:ee:ff',
+                'mac': '02:00:00:00:00:0a',
                 'tx_bytes': 1000,
                 'rx_bytes': 2000,
                 'tx_bytes-r': 100,
@@ -229,7 +229,7 @@ class TestBluOSController:
         controller.ips = ['192.168.1.35']
         controller.config.data = {
             'UNIFI_ENABLED': 'true',
-            'UNIFI_CONTROLLER': 'controller.local',
+            'UNIFI_CONTROLLER': 'unifi.example.com',
             'UNIFI_API_KEY': 'test-key',
             'UNIFI_SITE': 'default',
             'CACHE_TTL': '300',
@@ -240,9 +240,9 @@ class TestBluOSController:
                 'ip': '192.168.1.35',
                 'is_wired': True,
                 'last_uplink_name': 'sw3-01',
-                'sw_mac': '11:22:33:44:55:66',
+                'sw_mac': '02:00:00:00:00:0c',
                 'sw_port': 9,
-                'mac': 'aa:bb:cc:dd:ee:01',
+                'mac': '02:00:00:00:00:0b',
                 'wired-tx_bytes': 1_000_000,
                 'wired-rx_bytes': 2_000_000,
                 'wired-tx_bytes-r': 0,
@@ -252,7 +252,7 @@ class TestBluOSController:
         }
         device_response = {
             'data': [{
-                'mac': '11:22:33:44:55:66',
+                'mac': '02:00:00:00:00:0c',
                 'type': 'usw',
                 'name': 'sw3-01',
                 'port_table': [
@@ -293,7 +293,7 @@ class TestBluOSController:
         controller.ips = ['192.168.1.35']
         controller.config.data = {
             'UNIFI_ENABLED': 'true',
-            'UNIFI_CONTROLLER': 'controller.local',
+            'UNIFI_CONTROLLER': 'unifi.example.com',
             'UNIFI_API_KEY': 'test-key',
             'UNIFI_SITE': 'default',
             'CACHE_TTL': '300',
@@ -303,9 +303,9 @@ class TestBluOSController:
                 'ip': '192.168.1.35',
                 'is_wired': True,
                 'last_uplink_name': 'sw3-01',
-                'sw_mac': '11:22:33:44:55:66',
+                'sw_mac': '02:00:00:00:00:0c',
                 'sw_port': 9,
-                'mac': 'aa:bb:cc:dd:ee:01',
+                'mac': '02:00:00:00:00:0b',
                 'wired-tx_bytes': 100,
                 'wired-rx_bytes': 200,
                 'wired-tx_bytes-r': 50,
@@ -382,7 +382,7 @@ class TestBluOSController:
         controller.ips = ['192.168.1.1']
         controller.config.data = {
             'UNIFI_ENABLED': 'true',
-            'UNIFI_CONTROLLER': 'controller.local',
+            'UNIFI_CONTROLLER': 'unifi.example.com',
             'UNIFI_API_KEY': '',  # Empty in config, should use Keychain
             'UNIFI_SITE': 'default',
             'CACHE_TTL': '300'
@@ -394,7 +394,7 @@ class TestBluOSController:
                 'is_wired': False,
                 'ap_name': 'Test AP',
                 'essid': 'TestNetwork',
-                'mac': 'aa:bb:cc:dd:ee:ff',
+                'mac': '02:00:00:00:00:0a',
                 'tx_bytes': 1000,
                 'rx_bytes': 2000,
                 'tx_bytes-r': 100,
@@ -418,15 +418,15 @@ class TestBluOSController:
     def test_switch_port_rate_index(self, controller):
         """Port index maps switch MAC + port to TX/RX rates."""
         devices = [{
-            'mac': 'AA:BB:CC:DD:EE:FF',
+            'mac': '02:00:00:00:00:0A',
             'port_table': [
                 {'port_idx': 3, 'tx_bytes-r': 1000, 'rx_bytes-r': 200},
                 {'port_idx': 'bad', 'tx_bytes-r': 1, 'rx_bytes-r': 1},
             ],
         }]
         index = controller._switch_port_rate_index(devices)
-        assert index[('aa:bb:cc:dd:ee:ff', 3)] == (1000.0, 200.0)
-        assert ('aa:bb:cc:dd:ee:ff', 'bad') not in index
+        assert index[('02:00:00:00:00:0a', 3)] == (1000.0, 200.0)
+        assert ('02:00:00:00:00:0a', 'bad') not in index
 
     def test_switch_port_rate_index_skips_malformed_ports(self, controller):
         """Ports that are not objects, or have non-numeric rates, are skipped."""
