@@ -36,11 +36,13 @@ pytest tests/ --cov=. --cov-report=html  # with coverage report
 | `test_main.py` | Entry point and argument parsing |
 | `test_main_coverage.py` | Main module edge cases |
 | `test_integration.py` | End-to-end discovery and status flows |
+| `test_isolation.py` | Tests use a temp HOME and never reach the real Keychain |
 
 ## Fixtures
 
 Defined in `conftest.py`:
 
+- `no_real_keychain` (autouse) — patches `is_macos()` to False so no test reaches the real Keychain
 - `temp_config_dir` — temporary directory for test files
 - `mock_config` — mock configuration object
 - `sample_config_file` — sample `config.json`
@@ -49,5 +51,5 @@ Defined in `conftest.py`:
 ## Conventions
 
 - All network I/O and subprocess calls are mocked
-- Temporary directories used for file operations (no pollution of real config)
+- `conftest.py` sets `HOME` to a temp directory before blucommand is imported, so tests never read or write the real `~/.config/blucommand`
 - `pytest-timeout` enforces a 30s limit per test

@@ -1,12 +1,40 @@
 """Pytest configuration and fixtures."""
-import pytest
-import os
-import tempfile
-import shutil
 import json
+import os
+import shutil
+import tempfile
 from unittest.mock import Mock, patch
 
-from blucommand.constants import BASE_DIR
+import pytest
+
+# constants.py builds the config, cache and log paths from ~ when it is
+# imported, and creates the cache directory. Point HOME at a temp directory
+# before anything imports blucommand, so the tests never read or write the
+# real ~/.config/blucommand. Do not import blucommand above this line.
+_REAL_HOME = os.environ.get("HOME")
+_TEST_HOME = tempfile.mkdtemp(prefix="blucommand-test-home-")
+os.environ["HOME"] = _TEST_HOME
+
+
+def pytest_unconfigure(config):
+    """Remove the temp HOME and put the real one back."""
+    shutil.rmtree(_TEST_HOME)
+    if _REAL_HOME is None:
+        os.environ.pop("HOME", None)
+    else:
+        os.environ["HOME"] = _REAL_HOME
+
+
+@pytest.fixture(autouse=True)
+def no_real_keychain():
+    """Keep the real macOS Keychain out of reach.
+
+    Tests that cover the Keychain code use the on_macos fixture in
+    test_keychain.py, which patches is_macos back to True. Those tests mock
+    subprocess.run themselves.
+    """
+    with patch("blucommand.keychain.is_macos", return_value=False):
+        yield
 
 
 @pytest.fixture
@@ -18,9 +46,7 @@ def temp_config_dir():
     cache_dir = os.path.join(temp_dir, "cache")
     os.makedirs(cache_dir, exist_ok=True)
     
-    # Patch BASE_DIR for tests
-    with patch('blucommand.constants.BASE_DIR', temp_dir):
-        yield temp_dir
+    yield temp_dir
     
     shutil.rmtree(temp_dir)
 
@@ -74,4 +100,3 @@ def sample_cache_file(temp_config_dir):
         json.dump(cache_data, f)
     
     return cache_file
-
