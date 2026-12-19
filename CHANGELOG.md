@@ -9,6 +9,13 @@ From 1.1.1 onward this file is maintained automatically by
 [release-please](https://github.com/googleapis/release-please) based on
 [Conventional Commits](https://www.conventionalcommits.org). See [RELEASING.md](RELEASING.md).
 
+## [3.0.2](https://github.com/tbaur/blucommand/compare/v3.0.1...v3.0.2) (2026-12-19)
+
+
+### Documentation
+
+* match the release docs to the repo settings ([#96](https://github.com/tbaur/blucommand/issues/96)) ([ddc0f84](https://github.com/tbaur/blucommand/commit/ddc0f841708b4ccc88ab637260d5d574513f690c))
+
 ## [3.0.1](https://github.com/tbaur/blucommand/compare/v3.0.0...v3.0.1) (2026-12-09)
 
 
