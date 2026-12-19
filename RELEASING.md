@@ -44,17 +44,18 @@ GitHub added this approval step in its [bot-created pull requests change](https:
 
 ## Branch protection
 
-`main` should stay compatible with this flow:
+`main` is protected, and the protection stays compatible with this flow:
 
-- **Require a pull request before merging** (0 required approvals is fine for a solo maintainer).
-- **Block force-pushes and deletions.**
-- **No required status checks on the Release PR.** The Release PR's own checks are held for approval, so a required check there would sit unresolved until someone approves it. Code PRs still run Tests; review those before merging.
+- **A pull request is required** before merging, with 0 required approvals. The rules apply to administrators too.
+- **These checks must pass:** `lint`, `test (3.11)`, `test (3.12)`, `test (3.13)` and `Dependency review`. They are tied to GitHub Actions, and a branch does not have to be up to date with `main` first. On the Release PR they stay pending until you approve them (see above), and the merge button stays blocked until they pass. Renaming one of those jobs means updating the protection in the same change, or every PR waits for a check that never reports.
+- **Squash merges only**, with the PR title as the commit subject and an empty body, because release-please reads that subject. Head branches are deleted after merge.
+- **Linear history**, and no force-pushes or deletion of `main`.
 
 ### Actions permission (required once)
 
 Under **Settings → Actions → General → Workflow permissions**:
 
-1. **Read and write permissions**
+1. **Read repository contents and packages permissions.** Each workflow asks for any extra permissions it needs, and `release.yml` asks for `contents: write` and `pull-requests: write`.
 2. **Allow GitHub Actions to create and approve pull requests**
 
 Without (2), release-please can update its branch but cannot open the Release PR (`GitHub Actions is not permitted to create or approve pull requests`).
