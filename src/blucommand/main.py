@@ -33,20 +33,24 @@ from blucommand.controller import BluOSController
 from blucommand.cli import BluOSCLI
 
 
+# The pinned development tools. Its presence also marks the repository root.
+DEV_REQUIREMENTS = "requirements-dev.txt"
+
+
 def run_tests_and_update_docs() -> None:
     """Run test suite and update documentation with results."""
     print("🧪 Running test suite...\n")
     
-    # Find repository root by looking for requirements-test.txt
+    # Find repository root by looking for the development lock
     # Resolve symlinks to get actual script location
     script_path = Path(__file__).resolve()
     repo_root = script_path.parent
     
     # If we're in a symlinked location (e.g., ~/local/bin), find the actual repo
-    # Look for requirements-test.txt in parent directories
+    # Look for the development lock in parent directories
     max_depth = 10
     for _ in range(max_depth):
-        if (repo_root / "requirements-test.txt").exists():
+        if (repo_root / DEV_REQUIREMENTS).exists():
             break
         parent = repo_root.parent
         if parent == repo_root:  # Reached filesystem root
@@ -60,12 +64,12 @@ def run_tests_and_update_docs() -> None:
             Path(__file__).parent,
         ]
         for root in possible_roots:
-            if (root / "requirements-test.txt").exists():
+            if (root / DEV_REQUIREMENTS).exists():
                 repo_root = root
                 break
     
-    if not (repo_root / "requirements-test.txt").exists():
-        print(f"❌ Error: Could not find repository root (requirements-test.txt not found)")
+    if not (repo_root / DEV_REQUIREMENTS).exists():
+        print(f"❌ Error: Could not find repository root ({DEV_REQUIREMENTS} not found)")
         print(f"   Searched from: {script_path}")
         print(f"   Current directory: {Path.cwd()}")
         sys.exit(1)
@@ -109,8 +113,13 @@ def run_tests_and_update_docs() -> None:
                 if not pip_path.exists():
                     raise FileNotFoundError(f"pip not found at {pip_path}")
                 
+                # The lock pins every tool with its hashes. pip refuses any file
+                # that does not match, and builds nothing from source.
                 subprocess.run(
-                    [str(pip_path), "install", "-q", "-r", str(repo_root / "requirements-test.txt")],
+                    [
+                        str(pip_path), "install", "-q", "--require-hashes", "--only-binary=:all:",
+                        "-r", str(repo_root / DEV_REQUIREMENTS),
+                    ],
                     check=True,
                     capture_output=True,
                     timeout=300,  # Security: Add timeout for pip install (5 minutes)
@@ -121,9 +130,7 @@ def run_tests_and_update_docs() -> None:
             except subprocess.CalledProcessError as e:
                 print(f"❌ Failed to create virtual environment: {e}")
                 print("\n💡 Try installing test dependencies manually:")
-                print("   python3 -m venv .venv")
-                print("   source .venv/bin/activate")
-                print("   pip install -r requirements-test.txt")
+                print("   make dev")
                 sys.exit(1)
     
     if not pytest_cmd:
