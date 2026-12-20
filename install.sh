@@ -160,7 +160,9 @@ if [ "$IS_UPDATE" = false ]; then
                 # is a shell builtin, so it starts no process.
                 key=${UNIFI_API_KEY//\\/\\\\}
                 key=${key//\"/\\\"}
-                if [[ "$UNIFI_API_KEY" != *$'\n'* && "$UNIFI_API_KEY" != *$'\r'* ]] \
+                # security -i reads about 4,096 bytes per line, so a longer key would
+                # be stored cut short. A line break cannot be quoted at all.
+                if [[ "$UNIFI_API_KEY" != *$'\n'* && "$UNIFI_API_KEY" != *$'\r'* && ${#key} -lt 3900 ]] \
                     && printf 'add-generic-password -s "blucommand" -a "unifi-api-key" -U -w "%s"\n' "$key" | security -i 2>/dev/null; then
                     echo -e "${GREEN}✓ API key stored in Keychain${RESET}"
                     # Don't store in config.json if stored in Keychain

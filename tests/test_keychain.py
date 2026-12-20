@@ -10,7 +10,7 @@ import tempfile
 from unittest.mock import patch, MagicMock
 
 from blucommand.keychain import (
-    _security_line, get_api_key, set_api_key, delete_api_key, has_api_key, is_macos
+    MAX_SECURITY_LINE_BYTES, _security_line, get_api_key, set_api_key, delete_api_key, has_api_key, is_macos
 )
 
 TRICKY = ["plain_token-123", "has space", 'quote"inside', "back\\slash", "single'quote", "dollar$HOME"]
@@ -81,11 +81,17 @@ class TestKeychain:
         assert words[words.index("-w") + 1] == "test-api-key-12345"
 
     @pytest.mark.usefixtures("on_macos")
-    def test_set_api_key_refuses_a_line_break(self):
-        """A line break cannot be quoted for `security -i`."""
+    @pytest.mark.parametrize("value", ["two\nlines", "x" * 5000])
+    def test_set_api_key_refuses_a_key_it_cannot_send_and_keeps_the_old_one(self, value):
+        """A line break cannot be quoted, and `security -i` cuts a long line."""
         with patch('subprocess.run') as mock_run:
-            assert set_api_key("two\nlines") is False
-        assert not any(call.args[0] == ["security", "-i"] for call in mock_run.call_args_list)
+            assert set_api_key(value) is False
+        # No security command ran at all, so the stored key was not deleted.
+        mock_run.assert_not_called()
+
+    def test_security_line_refuses_a_line_that_security_would_cut(self):
+        with pytest.raises(ValueError):
+            _security_line(["-w", "x" * MAX_SECURITY_LINE_BYTES])
 
     @pytest.mark.parametrize("value", TRICKY)
     def test_security_line_quotes_every_argument(self, value):
@@ -103,7 +109,7 @@ class TestKeychain:
             try:
                 assert os.path.exists(path)
                 subprocess.run(["security", "unlock-keychain", "-p", "test-pass", path], check=True, capture_output=True)
-                for value in TRICKY:
+                for value in [*TRICKY, "x" * 3500]:
                     line = _security_line(
                         ["add-generic-password", "-a", "test", "-s", "round-trip", "-U", "-w", value, path]
                     )
