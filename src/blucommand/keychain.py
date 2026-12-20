@@ -36,6 +36,18 @@ def is_macos() -> bool:
     return sys.platform == "darwin"
 
 
+def _security_line(args: list[str]) -> str:
+    """One command line for `security -i`, with every argument quoted.
+
+    Each argument goes in double quotes, with backslashes and double quotes
+    escaped. A line break cannot be quoted, so it is refused.
+    """
+    if any("\n" in arg or "\r" in arg for arg in args):
+        raise ValueError("a keychain value cannot contain a line break")
+    quoted = ('"' + arg.replace("\\", "\\\\").replace('"', '\\"') + '"' for arg in args)
+    return " ".join(quoted) + "\n"
+
+
 def _validate_keychain_params() -> bool:
     """Validate keychain service/account names are safe for subprocess use."""
     for name, label in [(KEYCHAIN_SERVICE, "service"), (KEYCHAIN_ACCOUNT, "account")]:
@@ -138,16 +150,23 @@ def set_api_key(api_key: str) -> bool:
             shell=False
         )
         
-        # Add new entry
-        result = subprocess.run(
-            [
-                "security",
+        # Add new entry. The command goes to `security -i` on stdin: as an
+        # argument, the key would show in the process list, which every account
+        # on this Mac can read.
+        try:
+            command = _security_line([
                 "add-generic-password",
                 "-s", KEYCHAIN_SERVICE,
                 "-a", KEYCHAIN_ACCOUNT,
                 "-w", api_key,
-                "-U"  # Update if exists
-            ],
+                "-U",  # Update if exists
+            ])
+        except ValueError as e:
+            logger.error(f"Cannot store the API key: {e}")
+            return False
+        result = subprocess.run(
+            ["security", "-i"],
+            input=command.encode("utf-8"),
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             timeout=5,

@@ -155,8 +155,13 @@ if [ "$IS_UPDATE" = false ]; then
             if [[ ! $REPLY =~ ^[Nn]$ ]]; then
                 # Store in Keychain
                 echo -e "${CYAN}Storing API key in Keychain...${RESET}"
-                security add-generic-password -s "blucommand" -a "unifi-api-key" -w "$UNIFI_API_KEY" -U 2>/dev/null
-                if [ $? -eq 0 ]; then
+                # The command goes to `security -i` on stdin: as an argument, the key
+                # would show in the process list, which every account can read. printf
+                # is a shell builtin, so it starts no process.
+                key=${UNIFI_API_KEY//\\/\\\\}
+                key=${key//\"/\\\"}
+                if [[ "$UNIFI_API_KEY" != *$'\n'* && "$UNIFI_API_KEY" != *$'\r'* ]] \
+                    && printf 'add-generic-password -s "blucommand" -a "unifi-api-key" -U -w "%s"\n' "$key" | security -i 2>/dev/null; then
                     echo -e "${GREEN}✓ API key stored in Keychain${RESET}"
                     # Don't store in config.json if stored in Keychain
                     UNIFI_API_KEY=""
