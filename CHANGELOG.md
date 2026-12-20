@@ -9,6 +9,13 @@ From 1.1.1 onward this file is maintained automatically by
 [release-please](https://github.com/googleapis/release-please) based on
 [Conventional Commits](https://www.conventionalcommits.org). See [RELEASING.md](RELEASING.md).
 
+## [3.0.3](https://github.com/tbaur/blucommand/compare/v3.0.2...v3.0.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* keep the stored UniFi key when a new one cannot be saved ([6308873](https://github.com/tbaur/blucommand/commit/6308873b39d5191a9ee9be0bf4de7fa360cce5ae))
+
 ## [3.0.2](https://github.com/tbaur/blucommand/compare/v3.0.1...v3.0.2) (2026-12-20)
 
 

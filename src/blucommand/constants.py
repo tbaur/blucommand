@@ -18,7 +18,7 @@ limitations under the License.
 """
 import os
 
-__version__ = "3.0.2"  # x-release-please-version
+__version__ = "3.0.3"  # x-release-please-version
 
 # --- PATHS ---
 BASE_DIR = os.path.expanduser("~/.config/blucommand")
