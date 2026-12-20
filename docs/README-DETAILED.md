@@ -596,24 +596,19 @@ This command will:
 - Creates virtual environment if needed (handles externally-managed Python environments)
 
 **Manual Method:**
-Install test dependencies:
+Build `.venv` with the pinned development tools:
 ```bash
-pip install -r requirements-test.txt
+make dev
 ```
 
-Run all tests:
+Run all tests with the coverage gate CI uses:
 ```bash
-pytest tests/ -v
+make test
 ```
 
-Run with coverage:
+Run one test file:
 ```bash
-pytest tests/ --cov=. --cov-report=html
-```
-
-Run specific test file:
-```bash
-pytest tests/test_validators.py -v
+.venv/bin/python -m pytest tests/test_validators.py -v
 ```
 
 ### Smoke Tests

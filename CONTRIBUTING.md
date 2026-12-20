@@ -75,28 +75,29 @@ cd blucommand
 # Run installation script
 ./install.sh
 
-# Install test dependencies
-pip install -r requirements-test.txt
+# Build .venv with the pinned development tools
+make dev
 ```
+
+`make dev` installs only what `requirements-dev.txt` lists, with `--require-hashes`. That file pins every tool, and everything the tools need, to one version with its hashes. To change a tool, edit `requirements-dev.in` and run `make lock`, which picks releases that are at least 3 days old. `make help` lists the other targets.
 
 ### Running Tests
 
 ```bash
-# Run all tests
-pytest tests/ -v
+# Run all tests with the coverage gate CI uses
+make test
 
-# Run with coverage
-pytest tests/ --cov=. --cov-report=html
+# Run the smoke test
+make smoke
 
-# Run specific test file
-pytest tests/test_validators.py -v
+# Run one test file
+.venv/bin/python -m pytest tests/test_validators.py -v
 ```
 
 ### Type Checking
 
 ```bash
-pip install -r requirements-lint.txt
-mypy
+make typecheck
 ```
 
 `mypy` runs in strict mode (see `pyproject.toml`). CI fails if it reports any error.

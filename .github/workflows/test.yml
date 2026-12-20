@@ -17,7 +17,7 @@ jobs:
     
     strategy:
       matrix:
-        python-version: ['3.11', '3.12', '3.13']
+        python-version: ['3.11', '3.12', '3.13', '3.14', '3.15']
       fail-fast: false
     
     steps:
@@ -30,27 +30,23 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
         cache: 'pip'
-    
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip setuptools wheel
-        pip install -r requirements-test.txt
-    
+        cache-dependency-path: requirements-dev.txt
+
+    # make builds .venv from requirements-dev.txt, which pins every tool with
+    # its hashes. Nothing else is installed.
     - name: Run tests
-      run: |
-        pytest tests/ -v --cov=blucommand --cov-report=xml --cov-report=term-missing --cov-fail-under=80 --tb=short --maxfail=5 --disable-warnings
-      continue-on-error: false
+      run: make test
       env:
         BLUCOMMAND_DEBUG: 0
         PYTHONUNBUFFERED: 1
         CI: true
     
     - name: Run smoke test
-      run: python scripts/smoke_test.py
+      run: make smoke
 
-    # Fails on any known vulnerability in the installed packages.
+    # Fails on any known vulnerability in the pinned tools.
     - name: Audit dependencies
-      run: pip-audit --progress-spinner off
+      run: make audit
     
     - name: Upload coverage to Codecov
       if: always()

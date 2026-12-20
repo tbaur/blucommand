@@ -5,11 +5,8 @@ Tests cover validators, config, network, controller, CLI, LSDP discovery, keycha
 ## Running Tests
 
 ```bash
-pip install -r requirements-test.txt
-
-pytest tests/ -v                         # all tests
-pytest tests/test_validators.py -v       # single file
-pytest tests/ --cov=. --cov-report=html  # with coverage report
+make test                                              # all tests, with the coverage gate
+.venv/bin/python -m pytest tests/test_validators.py -v # single file
 ```
 
 ## Test Files
