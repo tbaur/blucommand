@@ -36,16 +36,25 @@ def is_macos() -> bool:
     return sys.platform == "darwin"
 
 
+# `security -i` reads about 4,096 bytes per line. This leaves room to spare.
+MAX_SECURITY_LINE_BYTES = 4000
+
+
 def _security_line(args: list[str]) -> str:
     """One command line for `security -i`, with every argument quoted.
 
     Each argument goes in double quotes, with backslashes and double quotes
-    escaped. A line break cannot be quoted, so it is refused.
+    escaped. A line break cannot be quoted, so it is refused. `security -i`
+    reads about 4,096 bytes per line and runs the rest as a new command, so a
+    longer line would store the value cut short. That is refused too.
     """
     if any("\n" in arg or "\r" in arg for arg in args):
         raise ValueError("a keychain value cannot contain a line break")
     quoted = ('"' + arg.replace("\\", "\\\\").replace('"', '\\"') + '"' for arg in args)
-    return " ".join(quoted) + "\n"
+    line = " ".join(quoted) + "\n"
+    if len(line.encode("utf-8")) > MAX_SECURITY_LINE_BYTES:
+        raise ValueError("the keychain value is too long to store through security -i")
+    return line
 
 
 def _validate_keychain_params() -> bool:
@@ -134,6 +143,21 @@ def set_api_key(api_key: str) -> bool:
             logger.error("API key contains null bytes")
             return False
         
+        # The command goes to `security -i` on stdin: as an argument, the key
+        # would show in the process list, which every account on this Mac can
+        # read. It is built first, so a key it refuses leaves the stored one.
+        try:
+            command = _security_line([
+                "add-generic-password",
+                "-s", KEYCHAIN_SERVICE,
+                "-a", KEYCHAIN_ACCOUNT,
+                "-w", api_key,
+                "-U",  # Update if exists
+            ])
+        except ValueError as e:
+            logger.error(f"Cannot store the API key: {e}")
+            return False
+
         # First, try to delete existing entry (ignore errors)
         subprocess.run(
             [
@@ -150,20 +174,6 @@ def set_api_key(api_key: str) -> bool:
             shell=False
         )
         
-        # Add new entry. The command goes to `security -i` on stdin: as an
-        # argument, the key would show in the process list, which every account
-        # on this Mac can read.
-        try:
-            command = _security_line([
-                "add-generic-password",
-                "-s", KEYCHAIN_SERVICE,
-                "-a", KEYCHAIN_ACCOUNT,
-                "-w", api_key,
-                "-U",  # Update if exists
-            ])
-        except ValueError as e:
-            logger.error(f"Cannot store the API key: {e}")
-            return False
         result = subprocess.run(
             ["security", "-i"],
             input=command.encode("utf-8"),
