@@ -9,6 +9,13 @@ From 1.1.1 onward this file is maintained automatically by
 [release-please](https://github.com/googleapis/release-please) based on
 [Conventional Commits](https://www.conventionalcommits.org). See [RELEASING.md](RELEASING.md).
 
+## [3.0.2](https://github.com/tbaur/blucommand/compare/v3.0.1...v3.0.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* keep the UniFi API key out of the process list when storing it ([eb9d1ff](https://github.com/tbaur/blucommand/commit/eb9d1ff903b5d2ab88f0ae5b4ae041ccc4097a54))
+
 ## [3.0.1](https://github.com/tbaur/blucommand/compare/v3.0.0...v3.0.1) (2026-12-09)
 
 
