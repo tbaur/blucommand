@@ -1,14 +1,19 @@
 """
 Tests for keychain module.
 """
+import os
+import shlex
 import pytest
 import subprocess
 import sys
+import tempfile
 from unittest.mock import patch, MagicMock
 
 from blucommand.keychain import (
-    get_api_key, set_api_key, delete_api_key, has_api_key, is_macos
+    _security_line, get_api_key, set_api_key, delete_api_key, has_api_key, is_macos
 )
+
+TRICKY = ["plain_token-123", "has space", 'quote"inside', "back\\slash", "single'quote", "dollar$HOME"]
 
 
 @pytest.fixture
@@ -65,6 +70,52 @@ class TestKeychain:
             mock_run.side_effect = [mock_delete, mock_add]
             result = set_api_key("test-api-key-12345")
             assert result is True
+
+        # Every account on the Mac can read the process list.
+        for call in mock_run.call_args_list:
+            assert not any("test-api-key-12345" in arg for arg in call.args[0])
+        add = mock_run.call_args_list[1]
+        assert add.args[0] == ["security", "-i"]
+        words = shlex.split(add.kwargs["input"].decode("utf-8"))
+        assert words[0] == "add-generic-password"
+        assert words[words.index("-w") + 1] == "test-api-key-12345"
+
+    @pytest.mark.usefixtures("on_macos")
+    def test_set_api_key_refuses_a_line_break(self):
+        """A line break cannot be quoted for `security -i`."""
+        with patch('subprocess.run') as mock_run:
+            assert set_api_key("two\nlines") is False
+        assert not any(call.args[0] == ["security", "-i"] for call in mock_run.call_args_list)
+
+    @pytest.mark.parametrize("value", TRICKY)
+    def test_security_line_quotes_every_argument(self, value):
+        line = _security_line(["add-generic-password", "-w", value])
+        assert line.endswith("\n")
+        assert shlex.split(line) == ["add-generic-password", "-w", value]
+
+    @pytest.mark.skipif(sys.platform != "darwin", reason="needs the macOS security tool")
+    def test_security_reads_the_quoted_line(self):
+        # A throwaway keychain. `security -i` falls back to the login keychain
+        # when the path does not exist, so the file is checked first.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "test.keychain-db")
+            subprocess.run(["security", "create-keychain", "-p", "test-pass", path], check=True, capture_output=True)
+            try:
+                assert os.path.exists(path)
+                subprocess.run(["security", "unlock-keychain", "-p", "test-pass", path], check=True, capture_output=True)
+                for value in TRICKY:
+                    line = _security_line(
+                        ["add-generic-password", "-a", "test", "-s", "round-trip", "-U", "-w", value, path]
+                    )
+                    added = subprocess.run(["security", "-i"], input=line, capture_output=True, text=True)
+                    assert added.returncode == 0, added.stderr
+                    read = subprocess.run(
+                        ["security", "find-generic-password", "-a", "test", "-s", "round-trip", "-w", path],
+                        capture_output=True, text=True, check=True,
+                    )
+                    assert read.stdout.rstrip("\n") == value
+            finally:
+                subprocess.run(["security", "delete-keychain", path], capture_output=True)
     
     @pytest.mark.usefixtures("on_macos")
     def test_set_api_key_empty(self):
