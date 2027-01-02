@@ -47,7 +47,7 @@ GitHub added this approval step in its [bot-created pull requests change](https:
 `main` is protected, and the protection stays compatible with this flow:
 
 - **A pull request is required** before merging, with 0 required approvals. The rules apply to administrators too.
-- **These checks must pass:** `lint`, `test (3.11)`, `test (3.12)`, `test (3.13)` and `Dependency review`. They are tied to GitHub Actions, and a branch has to be up to date with `main` first. When `main` has moved, run `gh pr update-branch <PR>` and wait for the checks again. On the Release PR they stay pending until you approve them (see above), and the merge button stays blocked until they pass. Renaming one of those jobs means updating the protection in the same change, or every PR waits for a check that never reports.
+- **These checks must pass:** `Tests passed` and `Dependency review`. `Tests passed` is green only when `lint` and the whole `test` matrix are. Both are tied to GitHub Actions, and a branch has to be up to date with `main` first. When `main` has moved, run `gh pr update-branch <PR>` and wait for the checks again. On the Release PR they stay pending until you approve them (see above), and the merge button stays blocked until they pass. Renaming `Tests passed` or `Dependency review` means updating the protection in the same change, or every PR waits for a check that never reports. If you add a job to `test.yml` that has to pass, add it to the `needs` of `tests-passed`.
 - **Squash merges only**, with the PR title as the commit subject and an empty body, because release-please reads that subject. Head branches are deleted after merge.
 - **Linear history**, and no force-pushes or deletion of `main`.
 
